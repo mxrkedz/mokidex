@@ -123,6 +123,35 @@ const TOKEN_LIST = /* GraphQL */ `
   }
 `;
 
+/** Just enough to read a price. Used when scanning for a tier's floor. */
+const TOKEN_PRICES = /* GraphQL */ `
+  query GetERC721TokensList(
+    $tokenAddress: String
+    $auctionType: AuctionType
+    $criteria: [SearchCriteria!]
+    $from: Int!
+    $size: Int!
+    $sort: SortBy
+  ) {
+    erc721Tokens(
+      tokenAddress: $tokenAddress
+      auctionType: $auctionType
+      criteria: $criteria
+      from: $from
+      size: $size
+      sort: $sort
+    ) {
+      total
+      results {
+        tokenId
+        order {
+          currentPrice
+        }
+      }
+    }
+  }
+`;
+
 const ACTIVITIES = /* GraphQL */ `
   query GetCollectionActivities(
     $tokenAddress: String!
@@ -336,14 +365,22 @@ export function requestTime() {
 }
 
 /**
- * The marketplace can return fewer rows than asked for: listings it considers
- * unavailable are dropped after the page is cut, and a row can come back
- * without a price. Asking for one row to find a floor therefore sometimes
- * finds nothing. Ask for a few spare rows and take the first priced one.
+ * Sorted "price, low to high", the marketplace puts listings it cannot sell
+ * first: stale or locked ones, which come back without a price. Its own site
+ * does the same. Legendary cards had more than seven of those ahead of the
+ * real floor, and a page can also come back a row short. So never trust the
+ * first row: take the first one that has a price.
  */
 const SPARE_ROWS = 6;
+/** Tier floors scan this many rows per request, for up to this many requests. */
+const FLOOR_PAGE = 50;
+const FLOOR_MAX_PAGES = 4;
 
-function hasPrice(token: RawToken | null | undefined): token is RawToken {
+interface Priced {
+  order?: { currentPrice: string | null } | null;
+}
+
+function hasPrice<T extends Priced>(token: T | null | undefined): token is T {
   return !!token && fromWei(token.order?.currentPrice) > 0;
 }
 
@@ -467,22 +504,27 @@ export async function getFloorListings(
 }
 
 async function tierFloor(key: CollectionKey, trait: string, value: string) {
-  const data = await gql<TokenListResponse>(
-    'GetERC721TokensList',
-    TOKEN_LIST,
-    listVariables({
+  let listed: number | null = null;
+  for (let page = 0; page < FLOOR_MAX_PAGES; page += 1) {
+    const data = await gql<{
+      erc721Tokens: { total: number; results: (Priced | null)[] } | null;
+    }>('GetERC721TokensList', TOKEN_PRICES, {
       tokenAddress: COLLECTIONS[key].address,
       auctionType: 'Sale',
-      size: 1 + SPARE_ROWS,
       criteria: [{ name: trait, values: [value] }],
-    })
-  );
-  if (!data?.erc721Tokens) return null;
-  const cheapest = data.erc721Tokens.results.find(hasPrice);
-  return {
-    listed: data.erc721Tokens.total,
-    floorRon: cheapest ? fromWei(cheapest.order?.currentPrice) : null,
-  };
+      from: page * FLOOR_PAGE,
+      size: FLOOR_PAGE,
+      sort: 'PriceAsc',
+    });
+    if (!data?.erc721Tokens) break;
+    const { total, results } = data.erc721Tokens;
+    listed ??= total;
+    const cheapest = results.find(hasPrice);
+    if (cheapest) return { listed, floorRon: fromWei(cheapest.order?.currentPrice) };
+    if (results.length === 0 || (page + 1) * FLOOR_PAGE >= total) break;
+  }
+  // Null means the request failed; a null floor means nothing priced was found.
+  return listed === null ? null : { listed, floorRon: null };
 }
 
 /**
