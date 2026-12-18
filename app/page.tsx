@@ -1,447 +1,104 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-// app/page.tsx
-'use client';
+import Link from 'next/link';
+import { HeroCards } from '@/components/home/hero-cards';
+import { MarketTable } from '@/components/home/market-table';
+import { Freshness } from '@/components/shared/freshness';
+import { Sparkle } from '@/components/shared/item-image';
+import { WalletForm } from '@/components/shared/wallet-form';
+import { getAllCollectionStats, getRonPrice } from '@/lib/marketplace';
 
-import * as React from 'react';
-import { cn } from '@/lib/utils';
-import { fetchDashboardData } from '@/app/actions/fetch-dashboard';
+export const revalidate = 60;
 
-// Components
-import { Sidebar } from '@/components/layout/sidebar';
-import { MobileNav } from '@/components/layout/mobile-nav';
-import { Footer } from '@/components/layout/footer';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import {
-  IconBox,
-  IconUsers,
-  IconChartBar,
-  IconTag,
-  IconCurrencyDollar,
-  IconTrendingUp,
-  IconActivity,
-  IconShoppingBag,
-  IconArrowRight,
-  IconTags,
-  IconMail,
-  IconTransfer,
-  IconExternalLink,
-} from '@tabler/icons-react';
-import Image from 'next/image';
-import { Button } from '@/components/ui/button';
+const STEPS = [
+  {
+    title: 'Adopt a Moki',
+    body: 'A Moki is a tanuki from the 8,888-strong Genesis collection. Owning one lets you train it and send it into Grand Arena as an AI athlete.',
+    href: '/market?c=moki',
+    cta: 'See Moki prices',
+  },
+  {
+    title: 'Collect cards',
+    body: 'The best-performing Mokis become Champion cards. You collect those, plus Scheme cards, from packs, booster boxes or other players.',
+    href: '/market?c=cards',
+    cta: 'See card prices',
+  },
+  {
+    title: 'Back your champions',
+    body: 'Mokis play their matches on their own, around the clock. You earn from how the champions you hold perform over a season.',
+    href: '/guide#grand-arena',
+    cta: 'How Grand Arena works',
+  },
+];
 
-export default function DashboardPage() {
-  const [isDarkMode, setIsDarkMode] = React.useState(true);
-  const [data, setData] = React.useState<any>(null);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const dashboardData = await fetchDashboardData();
-        setData(dashboardData);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, []);
+export default async function HomePage() {
+  const [stats, price] = await Promise.all([getAllCollectionStats(), getRonPrice()]);
+  const live = Object.values(stats).every((entry) => entry.live);
+  const asOf = stats.moki.asOf;
 
   return (
-    <div
-      className={cn(
-        'flex h-screen w-full bg-background text-foreground overflow-hidden flex-col md:flex-row transition-colors duration-300',
-        isDarkMode ? 'dark' : ''
-      )}
-    >
-      <MobileNav />
-      <Sidebar />
-
-      <div className="flex-1 h-full overflow-hidden flex flex-col relative">
-        <main className="flex-1 p-4 md:p-8 overflow-y-auto scroll-smooth">
-          <div className="max-w-7xl mx-auto space-y-8 pb-4">
-            {/* --- Header --- */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-border pb-6">
-              <div>
-                <h1 className="text-3xl font-bold tracking-tight">
-                  Market Dashboard
-                </h1>
-                <p className="text-muted-foreground text-sm mt-1">
-                  Real-time market analytics for Moku
-                </p>
-              </div>
-
-              {/* RON Price Ticker */}
-              <div className="flex items-center gap-3 bg-secondary/30 px-4 py-2 rounded-xl border border-border/50 shadow-sm">
-                <Image
-                  src="/Ronin_Mark_Blue.svg"
-                  alt="RON"
-                  width={20}
-                  height={20}
-                  className="w-10 h-10"
-                />
-                <div>
-                  <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
-                    RON Price
-                  </p>
-                  {loading ? (
-                    <Skeleton className="h-6 w-20" />
-                  ) : (
-                    <p className="text-xl font-mono font-bold">
-                      ${data?.ronPrice?.toFixed(4)}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* --- Tabs --- */}
-            <Tabs defaultValue="moki" className="w-full space-y-6">
-              <TabsList className="grid w-full max-w-md grid-cols-2 p-1 bg-muted/50">
-                <TabsTrigger
-                  value="moki"
-                  className="data-[state=active]:bg-background"
-                >
-                  Moki Genesis
-                </TabsTrigger>
-                <TabsTrigger
-                  value="booster"
-                  className="data-[state=active]:bg-background"
-                >
-                  GA Booster Box
-                </TabsTrigger>
-              </TabsList>
-
-              {/* MOKI TAB */}
-              <TabsContent
-                value="moki"
-                className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500"
-              >
-                <MarketStats
-                  stats={data?.moki}
-                  loading={loading}
-                  symbol="MOKI"
-                />
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* Listings by Fur */}
-                  <Card className="h-full border-border bg-card shadow-sm">
-                    <CardHeader>
-                      <CardTitle className="text-lg flex items-center gap-2">
-                        <IconTag className="w-5 h-5 text-primary" />
-                        Listings by Fur
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      {loading ? (
-                        <div className="space-y-4">
-                          {[1, 2, 3, 4, 5].map((i) => (
-                            <Skeleton key={i} className="h-10 w-full" />
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="space-y-4">
-                          {data?.moki?.listingsByFur?.map((item: any) => (
-                            <div key={item.fur} className="space-y-1.5">
-                              <div className="flex justify-between text-sm font-medium">
-                                <span className="flex items-center gap-2">
-                                  <div
-                                    className="w-2.5 h-2.5 rounded-full shadow-sm"
-                                    style={{ backgroundColor: item.color }}
-                                  />
-                                  {item.fur}
-                                </span>
-                                <span className="font-mono text-xs text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-md">
-                                  {item.count} listed
-                                </span>
-                              </div>
-                              <div className="h-2.5 w-full bg-secondary/30 rounded-full overflow-hidden">
-                                <div
-                                  className="h-full transition-all duration-1000 ease-out"
-                                  style={{
-                                    width: `${
-                                      (item.count / (data.moki.listings || 1)) *
-                                      100
-                                    }%`,
-                                    backgroundColor: item.color,
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                          <div className="pt-2">
-                            <a
-                              href="https://marketplace.roninchain.com/collections/moki-genesis"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="block w-full"
-                            >
-                              <Button
-                                variant="outline"
-                                className="w-full gap-2 border border-primary/30 hover:bg-primary/5 hover:border-primary/50 text-foreground hover:text-primary transition-all"
-                              >
-                                View Collection on Marketplace
-                                <IconExternalLink size={14} />
-                              </Button>
-                            </a>
-                          </div>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-
-                  {/* Activity Feed */}
-                  <ActivityFeed
-                    activityData={data?.moki?.activity}
-                    loading={loading}
-                  />
-                </div>
-              </TabsContent>
-
-              {/* BOOSTER TAB */}
-              <TabsContent
-                value="booster"
-                className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500"
-              >
-                <MarketStats
-                  stats={data?.booster}
-                  loading={loading}
-                  symbol="BOX"
-                />
-
-                <div className="grid grid-cols-1 gap-6">
-                  <ActivityFeed
-                    activityData={data?.booster?.activity}
-                    loading={loading}
-                  />
-                </div>
-              </TabsContent>
-            </Tabs>
-
-            <Footer isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} />
-          </div>
-        </main>
-      </div>
-    </div>
-  );
-}
-
-// --- Sub-Components ---
-
-function MarketStats({
-  stats,
-  loading,
-  symbol,
-}: {
-  stats: any;
-  loading: boolean;
-  symbol: string;
-}) {
-  if (loading) {
-    return (
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        {[1, 2, 3, 4, 5, 6].map((i) => (
-          <Skeleton key={i} className="h-28 rounded-xl" />
-        ))}
-      </div>
-    );
-  }
-
-  const items = [
-    {
-      label: 'Total Volume',
-      value: `${stats.volume.toLocaleString(undefined, {
-        maximumFractionDigits: 0,
-      })} RON`,
-      sub: `$${stats.volumeUsd.toLocaleString(undefined, {
-        maximumFractionDigits: 0,
-      })}`,
-      icon: IconChartBar,
-    },
-    {
-      label: 'Floor Price',
-      value: `${stats.floor} RON`,
-      sub: `$${stats.floorUsd.toFixed(2)}`,
-      icon: IconCurrencyDollar,
-      highlight: true,
-    },
-    {
-      label: 'Total Supply',
-      value: stats.supply.toLocaleString(),
-      sub: symbol,
-      icon: IconBox,
-    },
-    {
-      label: 'Listed',
-      value: stats.listings.toLocaleString(),
-      sub: `${((stats.listings / stats.supply) * 100).toFixed(1)}% Listed`,
-      icon: IconTag,
-    },
-    {
-      label: 'Owners',
-      value: stats.owners.toLocaleString(),
-      sub: 'Wallets',
-      icon: IconUsers,
-    },
-    {
-      label: 'Unique',
-      value: `${((stats.owners / stats.supply) * 100).toFixed(1)}%`,
-      sub: 'Ownership Ratio',
-      icon: IconTrendingUp,
-    },
-  ];
-
-  return (
-    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-      {items.map((item, i) => (
-        <Card
-          key={i}
-          className="flex flex-col justify-between overflow-hidden relative border-border bg-card hover:border-primary/20 transition-all hover:shadow-sm"
-        >
-          <CardHeader className="p-4 pb-0 flex flex-row items-center justify-between space-y-0">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-              {item.label}
-            </span>
-            <item.icon className="h-4 w-4 text-muted-foreground opacity-50" />
-          </CardHeader>
-          <CardContent className="p-4 pt-2">
-            <div
-              className={cn(
-                'text-xl md:text-2xl font-bold truncate tracking-tight',
-                item.highlight
-              )}
-            >
-              {item.value}
-            </div>
-            <p className="text-xs text-muted-foreground truncate font-medium opacity-80 mt-1">
-              {item.sub}
+    <>
+      <section className="relative overflow-hidden border-b-2 border-outline bg-arena text-white">
+        <Sparkle className="pointer-events-none absolute -right-10 -top-12 w-56 text-white/10 md:w-80" />
+        <div className="shell grid items-center gap-10 py-10 md:grid-cols-[1.05fr_1fr] md:py-16">
+          <div className="relative">
+            <h1 className="display text-[2.1rem] sm:text-5xl lg:text-[3.4rem]">
+              Every Moki, card and booster box, priced in one place.
+            </h1>
+            <p className="mt-5 max-w-xl text-lg text-white/90">
+              Mokidex follows the three Moku collections on Ronin: what they
+              cost right now, what just sold, and what a wallet is worth. There
+              is nothing to connect. Paste an address and look.
             </p>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function ActivityFeed({
-  activityData,
-  loading,
-}: {
-  activityData: any;
-  loading: boolean;
-}) {
-  return (
-    <Card className="h-full min-h-[400px] border-border bg-card shadow-sm flex flex-col">
-      <CardHeader>
-        <CardTitle className="text-lg flex items-center gap-2">
-          <IconActivity className="w-5 h-5 text-primary" />
-          Live Activity
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex-1 p-0">
-        <Tabs defaultValue="sales" className="w-full h-full flex flex-col">
-          <div className="px-4 pb-2">
-            <TabsList className="grid w-full grid-cols-4 bg-muted/50">
-              <TabsTrigger value="sales" className="text-xs gap-1">
-                <IconShoppingBag size={14} /> Sales
-              </TabsTrigger>
-              <TabsTrigger value="listings" className="text-xs gap-1">
-                <IconTags size={14} /> Listings
-              </TabsTrigger>
-              <TabsTrigger value="offers" className="text-xs gap-1">
-                <IconMail size={14} /> Offers
-              </TabsTrigger>
-              <TabsTrigger value="transfers" className="text-xs gap-1">
-                <IconTransfer size={14} /> Transfers
-              </TabsTrigger>
-            </TabsList>
+            <WalletForm className="mt-7 max-w-xl" />
+            <p className="mt-4">
+              <Link href="/market" className="font-bold underline decoration-2 underline-offset-4">
+                Or browse the market first
+              </Link>
+            </p>
           </div>
+          <HeroCards stats={stats} ronUsd={price.data.usd} />
+        </div>
+      </section>
 
-          {['sales', 'listings', 'offers', 'transfers'].map((tab) => (
-            <TabsContent key={tab} value={tab} className="flex-1 mt-0">
-              <ScrollArea className="h-[300px]">
-                {loading ? (
-                  <div className="space-y-4 p-4">
-                    {[1, 2, 3, 4].map((i) => (
-                      <Skeleton key={i} className="h-12 w-full rounded-lg" />
-                    ))}
-                  </div>
-                ) : activityData?.[tab] && activityData[tab].length > 0 ? (
-                  <div className="divide-y divide-border/50">
-                    {activityData[tab].map((item: any) => (
-                      <div
-                        key={item.id + item.time + item.type}
-                        className="flex items-center gap-3 p-4 hover:bg-muted/30 transition-colors"
-                      >
-                        <div className="relative h-10 w-10 rounded-md overflow-hidden bg-secondary flex-shrink-0">
-                          {item.image ? (
-                            <Image
-                              src={item.image}
-                              alt={item.name}
-                              width={500}
-                              height={500}
-                              className="object-cover w-full h-full"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-muted text-[8px] text-muted-foreground">
-                              {item.name}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium truncate">
-                              {item.name}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              #{item.id}
-                            </span>
-                          </div>
+      <section className="shell pt-14" aria-labelledby="market-heading">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <h2 id="market-heading" className="display text-3xl">
+            The market right now
+          </h2>
+          <Freshness live={live} asOf={asOf} />
+        </div>
+        <MarketTable stats={stats} ronUsd={price.data.usd} />
+      </section>
 
-                          <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                            {tab === 'transfers' ? (
-                              <span className="flex items-center gap-1 overflow-hidden truncate">
-                                {item.from} <IconArrowRight size={10} />{' '}
-                                {item.to}
-                              </span>
-                            ) : (
-                              <span>
-                                {tab === 'offers' ? 'Offer:' : 'Price:'}{' '}
-                                <span className="font-bold text-foreground">
-                                  {item.price} RON
-                                </span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right whitespace-nowrap">
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] h-5 font-mono opacity-70"
-                          >
-                            {item.time.split(',')[0]}
-                          </Badge>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="h-full flex flex-col items-center justify-center text-muted-foreground p-8 min-h-[200px]">
-                    <IconActivity className="w-8 h-8 opacity-20 mb-2" />
-                    <p className="text-sm">No recent {tab}</p>
-                  </div>
-                )}
-              </ScrollArea>
-            </TabsContent>
+      <section className="shell pt-16" aria-labelledby="start-heading">
+        <h2 id="start-heading" className="display text-3xl">
+          New to Moku? It goes in this order.
+        </h2>
+        <p className="mt-3 max-w-2xl text-muted-foreground">
+          Moku is a game studio on the Ronin network. Its flagship, Grand Arena,
+          is a fantasy sports game where the athletes are AI-controlled Mokis.
+        </p>
+        <ol className="mt-7 grid gap-4 md:grid-cols-3">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="panel flex flex-col p-5">
+              <span className="display grid size-10 place-items-center rounded-full border-2 border-outline bg-star text-lg text-[#16131f]">
+                {index + 1}
+              </span>
+              <h3 className="mt-4 text-xl font-black">{step.title}</h3>
+              <p className="mt-2 flex-1 text-muted-foreground">{step.body}</p>
+              <p className="mt-4">
+                <Link href={step.href} className="link">
+                  {step.cta}
+                </Link>
+              </p>
+            </li>
           ))}
-        </Tabs>
-      </CardContent>
-    </Card>
+        </ol>
+        <p className="mt-8">
+          <Link href="/guide" className="btn btn-arena">
+            Read the beginner guide
+          </Link>
+        </p>
+      </section>
+    </>
   );
 }
