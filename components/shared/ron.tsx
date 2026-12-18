@@ -15,7 +15,7 @@ export function Ron({
   usdClassName?: string;
   inline?: boolean;
 }) {
-  if (value === null) return <span className={className}>No listings</span>;
+  if (value === null) return <span className={className}>No priced listings</span>;
   return (
     <span className={cn(inline ? 'inline-flex items-baseline gap-2' : 'inline-flex flex-col', className)}>
       <span className="whitespace-nowrap">
