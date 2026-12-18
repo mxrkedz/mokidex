@@ -1,13 +1,10 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
-    ],
+  // Token art is shown with plain <img> tags (see components/shared/item-image),
+  // so the image optimiser only ever handles files from /public.
+  async redirects() {
+    return [{ source: '/dashboard', destination: '/market', permanent: true }];
   },
 };
 
