@@ -335,6 +335,18 @@ export function requestTime() {
   return Date.now();
 }
 
+/**
+ * The marketplace can return fewer rows than asked for: listings it considers
+ * unavailable are dropped after the page is cut, and a row can come back
+ * without a price. Asking for one row to find a floor therefore sometimes
+ * finds nothing. Ask for a few spare rows and take the first priced one.
+ */
+const SPARE_ROWS = 6;
+
+function hasPrice(token: RawToken | null | undefined): token is RawToken {
+  return !!token && fromWei(token.order?.currentPrice) > 0;
+}
+
 // --- RON price -------------------------------------------------------------
 
 export async function getRonPrice(): Promise<Sourced<{ usd: number; change24h: number }>> {
@@ -441,10 +453,17 @@ export async function getFloorListings(
   const data = await gql<TokenListResponse>(
     'GetERC721TokensList',
     TOKEN_LIST,
-    listVariables({ tokenAddress: COLLECTIONS[key].address, auctionType: 'Sale', size })
+    listVariables({
+      tokenAddress: COLLECTIONS[key].address,
+      auctionType: 'Sale',
+      size: size + SPARE_ROWS,
+    })
   );
   if (!data?.erc721Tokens) return null;
-  return data.erc721Tokens.results.map((token) => toListing(key, token));
+  return data.erc721Tokens.results
+    .filter(hasPrice)
+    .slice(0, size)
+    .map((token) => toListing(key, token));
 }
 
 async function tierFloor(key: CollectionKey, trait: string, value: string) {
@@ -454,15 +473,15 @@ async function tierFloor(key: CollectionKey, trait: string, value: string) {
     listVariables({
       tokenAddress: COLLECTIONS[key].address,
       auctionType: 'Sale',
-      size: 1,
+      size: 1 + SPARE_ROWS,
       criteria: [{ name: trait, values: [value] }],
     })
   );
   if (!data?.erc721Tokens) return null;
-  const cheapest = data.erc721Tokens.results[0];
+  const cheapest = data.erc721Tokens.results.find(hasPrice);
   return {
     listed: data.erc721Tokens.total,
-    floorRon: cheapest ? fromWei(cheapest.order?.currentPrice) || null : null,
+    floorRon: cheapest ? fromWei(cheapest.order?.currentPrice) : null,
   };
 }
 
